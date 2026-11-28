@@ -37,7 +37,7 @@ import cga.ui.AreaPanel.EditMode;
  * GA operators, XML export, and comparative benchmark reports.
  */
 public class ParameterPanel extends JPanel {
-	private static final long serialVersionUID = 4L;
+	private static final long serialVersionUID = 5L;
 
 	private final CoverageFrame frame;
 	private JFileChooser fileChooser;
@@ -113,7 +113,7 @@ public class ParameterPanel extends JPanel {
 				"Click to Add Sensor",
 				"Click to Add Hotspot"
 		});
-		cmbEditMode.addActionListener(e -> {
+		cmbEditMode.addActionListener(_ -> {
 			final EditMode mode = switch (cmbEditMode.getSelectedIndex()) {
 				case 1 -> EditMode.ADD_SENSOR;
 				case 2 -> EditMode.ADD_HOTSPOT;
@@ -147,12 +147,12 @@ public class ParameterPanel extends JPanel {
 		gbc.gridy = row++;
 		gbc.gridwidth = 2;
 		chkShowHeatmap = new JCheckBox("Show K-Coverage Heatmap", true);
-		chkShowHeatmap.addActionListener(e -> frame.setShowHeatmap(chkShowHeatmap.isSelected()));
+		chkShowHeatmap.addActionListener(_ -> frame.setShowHeatmap(chkShowHeatmap.isSelected()));
 		formPanel.add(chkShowHeatmap, gbc);
 
 		gbc.gridy = row++;
 		chkShowLinks = new JCheckBox("Show Communication Links", true);
-		chkShowLinks.addActionListener(e -> frame.setShowCommunicationLinks(chkShowLinks.isSelected()));
+		chkShowLinks.addActionListener(_ -> frame.setShowCommunicationLinks(chkShowLinks.isSelected()));
 		formPanel.add(chkShowLinks, gbc);
 
 		gbc.gridy = row++;
@@ -161,37 +161,37 @@ public class ParameterPanel extends JPanel {
 
 		btnLoadFromFile = new JButton("Load XML File");
 		btnLoadFromFile.setMnemonic('l');
-		btnLoadFromFile.addActionListener(e -> handleLoadFile());
+		btnLoadFromFile.addActionListener(_ -> handleLoadFile());
 		gbc.gridy = row++;
 		formPanel.add(btnLoadFromFile, gbc);
 
 		btnSaveXml = new JButton("Save Network XML");
 		btnSaveXml.setMnemonic('s');
-		btnSaveXml.addActionListener(e -> frame.exportCurrentXml());
+		btnSaveXml.addActionListener(_ -> frame.exportCurrentXml());
 		gbc.gridy = row++;
 		formPanel.add(btnSaveXml, gbc);
 
 		btnCalculateArea = new JButton("Calculate Area");
 		btnCalculateArea.setMnemonic('a');
-		btnCalculateArea.addActionListener(e -> frame.calculateCurrentArea());
+		btnCalculateArea.addActionListener(_ -> frame.calculateCurrentArea());
 		gbc.gridy = row++;
 		formPanel.add(btnCalculateArea, gbc);
 
 		btnRunGA = new JButton("Run GA");
 		btnRunGA.setMnemonic('r');
-		btnRunGA.addActionListener(e -> handleRunGA());
+		btnRunGA.addActionListener(_ -> handleRunGA());
 		gbc.gridy = row++;
 		formPanel.add(btnRunGA, gbc);
 
 		btnBenchmark = new JButton("Compare Operators (Report)");
 		btnBenchmark.setMnemonic('b');
-		btnBenchmark.addActionListener(e -> frame.openBenchmarkDialog());
+		btnBenchmark.addActionListener(_ -> frame.openBenchmarkDialog());
 		gbc.gridy = row++;
 		formPanel.add(btnBenchmark, gbc);
 
 		btnExportResult = new JButton("Export Result (JSON/CSV)");
 		btnExportResult.setEnabled(false);
-		btnExportResult.addActionListener(e -> frame.exportLastResult());
+		btnExportResult.addActionListener(_ -> frame.exportLastResult());
 		gbc.gridy = row++;
 		formPanel.add(btnExportResult, gbc);
 

@@ -97,16 +97,18 @@ public final class SensorDrawUtility {
 		final int[] depthGrid = calc.computeCoverageDepthGrid(sensors, params);
 
 		final BufferedImage heatmapImg = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-		final int[] pixels = ((DataBufferInt) heatmapImg.getRaster().getDataBuffer()).getData();
-		final int whiteRgb = Color.WHITE.getRGB();
+		if (heatmapImg.getRaster().getDataBuffer() instanceof DataBufferInt dataBuffer) {
+			final int[] pixels = dataBuffer.getData();
+			final int whiteRgb = Color.WHITE.getRGB();
 
-		for (int i = 0; i < depthGrid.length; i++) {
-			final int depth = depthGrid[i];
-			if (depth <= 0) {
-				pixels[i] = whiteRgb;
-			} else {
-				final int idx = Math.min(depth - 1, HEATMAP_PALETTE.length - 1);
-				pixels[i] = HEATMAP_PALETTE[idx].getRGB();
+			for (int i = 0; i < depthGrid.length; i++) {
+				final int depth = depthGrid[i];
+				if (depth <= 0) {
+					pixels[i] = whiteRgb;
+				} else {
+					final int idx = Math.min(depth - 1, HEATMAP_PALETTE.length - 1);
+					pixels[i] = HEATMAP_PALETTE[idx].getRGB();
+				}
 			}
 		}
 		g2d.drawImage(heatmapImg, 0, 0, null);

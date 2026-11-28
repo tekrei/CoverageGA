@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-11-28
+
+### Changed
+- **Java 25 LTS Upgrade:** Updated Maven compiler target/release and GitHub Actions CI/CD workflows (`release.yml`, `security.yml`) to **JDK 25**.
+- **Virtual Threads Concurrency:** Modernized `OperatorBenchmark`, `ExperimentRunner`, `CoverageFrame`, and `BenchmarkDialog` to use Java Virtual Threads (`Executors.newVirtualThreadPerTaskExecutor()` and `Thread.ofVirtual()`).
+- **Modern Java 25 Language Idioms:** Adopted unnamed lambda/catch variables (`_`), pattern matching in `SensorDrawUtility`, and modern `IO.println` console output in `Main` and `ExperimentRunner`.
+
 ## [3.2.0] - 2026-11-28
 
 ### Added

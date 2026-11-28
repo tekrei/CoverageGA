@@ -34,7 +34,7 @@ import cga.ui.AreaPanel.EditMode;
  * operator comparison benchmarks, K-coverage heatmap, and live ConvergencePanel chart.
  */
 public class CoverageFrame extends JFrame {
-	private static final long serialVersionUID = 4L;
+	private static final long serialVersionUID = 5L;
 
 	private AreaPanel pnlArea;
 	private ConvergencePanel pnlConvergence;
@@ -52,7 +52,7 @@ public class CoverageFrame extends JFrame {
 	}
 
 	private void initialize() {
-		setTitle("CoverageGA 3.2.0 - K-Covered & Connected Sensor Network Optimizer");
+		setTitle("CoverageGA 3.3.0 - K-Covered & Connected Sensor Network Optimizer");
 		setSize(760, 700);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -86,7 +86,7 @@ public class CoverageFrame extends JFrame {
 			final NetworkProblem defaultProb = SensorXMLReader.readFromResource("sensorler.xml");
 			setProblem(defaultProb);
 			pnlParameter.appendInfo("Loaded default: sensorler.xml (drag or click canvas to edit)");
-		} catch (final Exception ignored) {
+		} catch (final Exception _) {
 		}
 	}
 
@@ -192,9 +192,7 @@ public class CoverageFrame extends JFrame {
 			}
 		});
 
-		final Thread worker = new Thread(ga::run, "CoverageGA-Engine-Thread");
-		worker.setDaemon(true);
-		worker.start();
+		Thread.ofVirtual().name("CoverageGA-Engine-VThread").start(ga::run);
 	}
 
 	public void openBenchmarkDialog() {
@@ -240,7 +238,7 @@ public class CoverageFrame extends JFrame {
 					params.areaWidth(), params.areaHeight(), pnlArea);
 			final String name = "elite_" + result.generation() + "_" + result.bestChromosome().fitness() + ".jpg";
 			ImageIO.write(img, "jpg", new File(name));
-		} catch (final Exception ignored) {
+		} catch (final Exception _) {
 		}
 	}
 

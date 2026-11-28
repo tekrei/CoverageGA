@@ -3,6 +3,10 @@ package cga.engine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
 import cga.model.GAParameters;
@@ -18,7 +22,7 @@ import cga.operator.UniformCrossover;
 
 /**
  * Comparative benchmark engine evaluating Selection and Crossover operator combinations
- * across repeated independent runs and computing statistical summary metrics.
+ * concurrently via Java Virtual Threads and computing statistical summary metrics.
  */
 public final class OperatorBenchmark {
 	public record OperatorCombination(
@@ -62,11 +66,23 @@ public final class OperatorBenchmark {
 		if (runsPerCombination < 1) {
 			throw new IllegalArgumentException("runsPerCombination must be >= 1");
 		}
-		final List<BenchmarkRow> results = new ArrayList<>();
-		for (final OperatorCombination combo : defaultCombinations()) {
-			results.add(evaluateCombination(problem, gaParams, combo, runsPerCombination));
+		final List<OperatorCombination> combos = defaultCombinations();
+		try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+			final List<Future<BenchmarkRow>> futures = new ArrayList<>(combos.size());
+			for (final OperatorCombination combo : combos) {
+				futures.add(executor.submit(() -> evaluateCombination(problem, gaParams, combo, runsPerCombination)));
+			}
+			final List<BenchmarkRow> results = new ArrayList<>(combos.size());
+			for (final Future<BenchmarkRow> future : futures) {
+				results.add(future.get());
+			}
+			return List.copyOf(results);
+		} catch (final InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Benchmark interrupted", e);
+		} catch (final ExecutionException e) {
+			throw new IllegalStateException("Benchmark task failed", e.getCause());
 		}
-		return List.copyOf(results);
 	}
 
 	public static BenchmarkRow evaluateCombination(

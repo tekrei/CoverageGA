@@ -79,32 +79,32 @@ public final class Main {
 
 		if (hasFlag(args, "--benchmark")) {
 			final int runs = Integer.parseInt(getOption(args, "--runs", "5"));
-			System.out.println("=== CoverageGA 3.2.0 Operator Benchmark (" + runs + " runs/config) ===");
-			System.out.println("Problem : " + fileArg + " | " + params);
-			System.out.println("GA      : " + gaParams);
+			IO.println("=== CoverageGA 3.3.0 Operator Benchmark (" + runs + " runs/config) ===");
+			IO.println("Problem : " + fileArg + " | " + params);
+			IO.println("GA      : " + gaParams);
 
 			final List<BenchmarkRow> rows = OperatorBenchmark.runAllCombinations(problem, gaParams, runs);
-			System.out.println();
-			System.out.println(OperatorBenchmark.formatMarkdownTable(rows));
+			IO.println("");
+			IO.println(OperatorBenchmark.formatMarkdownTable(rows));
 
 			final File csvFile = new File(outDir, baseName + "_benchmark.csv");
 			final File mdFile = new File(outDir, baseName + "_benchmark.md");
 			ResultExporter.exportBenchmarkToCsv(csvFile, rows);
 			ResultExporter.exportBenchmarkToMarkdown(mdFile, fileArg, params, gaParams, runs, rows);
-			System.out.println("Saved Benchmark CSV : " + csvFile.getPath());
-			System.out.println("Saved Benchmark MD  : " + mdFile.getPath());
+			IO.println("Saved Benchmark CSV : " + csvFile.getPath());
+			IO.println("Saved Benchmark MD  : " + mdFile.getPath());
 			return;
 		}
 
-		System.out.println("=== CoverageGA 3.2.0 Headless CLI Mode ===");
-		System.out.println("Problem : " + fileArg + " | " + params);
-		System.out.println("GA      : " + gaParams);
+		IO.println("=== CoverageGA 3.3.0 Headless CLI Mode ===");
+		IO.println("Problem : " + fileArg + " | " + params);
+		IO.println("GA      : " + gaParams);
 
 		final GeneticAlgorithm ga = new GeneticAlgorithm(problem, gaParams);
 		ga.setNotifier(new GANotifier() {
 			@Override
 			public void onMessage(final String message) {
-				System.out.println("  " + message);
+				IO.println("  " + message);
 			}
 		});
 
@@ -116,8 +116,8 @@ public final class Main {
 		ResultExporter.exportSummaryToJson(jsonFile, result);
 		ResultExporter.exportSensorsToCsv(csvFile, result);
 
-		System.out.println("Saved JSON : " + jsonFile.getPath());
-		System.out.println("Saved CSV  : " + csvFile.getPath());
+		IO.println("Saved JSON : " + jsonFile.getPath());
+		IO.println("Saved CSV  : " + csvFile.getPath());
 	}
 
 	private static boolean hasFlag(final String[] args, final String flag) {
@@ -139,8 +139,8 @@ public final class Main {
 	}
 
 	private static void printUsage() {
-		System.out.println("""
-				Usage: java -jar coverage-ga-3.2.0.jar [options]
+		IO.println("""
+				Usage: java -jar coverage-ga-3.3.0.jar [options]
 
 				Runs in Swing GUI mode automatically when a display is available,
 				or falls back to headless CLI mode when no X11/display is detected.

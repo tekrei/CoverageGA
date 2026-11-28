@@ -28,10 +28,10 @@ import cga.model.GAParameters;
 import cga.model.NetworkProblem;
 
 /**
- * Modal dialog for running multi-operator comparative benchmarks and exporting CSV/Markdown reports.
+ * Modal dialog for running multi-operator comparative benchmarks on Java Virtual Threads.
  */
 public class BenchmarkDialog extends JDialog {
-	private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 2L;
 
 	private final NetworkProblem problem;
 	private final GAParameters gaParams;
@@ -57,12 +57,12 @@ public class BenchmarkDialog extends JDialog {
 		topBar.add(spnRuns);
 
 		btnRun = new JButton("Run Benchmark");
-		btnRun.addActionListener(e -> executeBenchmark());
+		btnRun.addActionListener(_ -> executeBenchmark());
 		topBar.add(btnRun);
 
 		btnExport = new JButton("Export Report (CSV & MD)");
 		btnExport.setEnabled(false);
-		btnExport.addActionListener(e -> exportReport());
+		btnExport.addActionListener(_ -> exportReport());
 		topBar.add(btnExport);
 
 		lblStatus = new JLabel("Compares Tournament vs. Roulette Wheel and Single-Point vs. Uniform.");
@@ -96,7 +96,7 @@ public class BenchmarkDialog extends JDialog {
 		tableModel.setRowCount(0);
 		lblStatus.setText("Running " + (runs * 4) + " parallel GA experiments...");
 
-		final Thread worker = new Thread(() -> {
+		Thread.ofVirtual().name("CoverageGA-Benchmark-VThread").start(() -> {
 			final List<BenchmarkRow> rows = OperatorBenchmark.runAllCombinations(problem, gaParams, runs);
 			SwingUtilities.invokeLater(() -> {
 				this.lastRows = rows;
@@ -117,9 +117,7 @@ public class BenchmarkDialog extends JDialog {
 				btnRun.setEnabled(true);
 				btnExport.setEnabled(true);
 			});
-		}, "CoverageGA-Benchmark-Thread");
-		worker.setDaemon(true);
-		worker.start();
+		});
 	}
 
 	private void exportReport() {
