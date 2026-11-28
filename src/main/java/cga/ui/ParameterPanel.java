@@ -30,12 +30,14 @@ import cga.operator.SelectionStrategy;
 import cga.operator.SinglePointCrossover;
 import cga.operator.TournamentSelection;
 import cga.operator.UniformCrossover;
+import cga.ui.AreaPanel.EditMode;
 
 /**
- * Control panel for configuring sensor network, GA operators, and visual overlays.
+ * Control panel for configuring sensor network, interactive canvas editing mode,
+ * GA operators, XML export, and comparative benchmark reports.
  */
 public class ParameterPanel extends JPanel {
-	private static final long serialVersionUID = 3L;
+	private static final long serialVersionUID = 4L;
 
 	private final CoverageFrame frame;
 	private JFileChooser fileChooser;
@@ -53,13 +55,16 @@ public class ParameterPanel extends JPanel {
 	private JTextField txtMutationProbability;
 	private JComboBox<String> cmbSelection;
 	private JComboBox<String> cmbCrossover;
+	private JComboBox<String> cmbEditMode;
 
 	private JCheckBox chkShowHeatmap;
 	private JCheckBox chkShowLinks;
 	private JCheckBox chkSaveEliteImage;
 
 	private JButton btnLoadFromFile;
+	private JButton btnSaveXml;
 	private JButton btnCalculateArea;
+	private JButton btnBenchmark;
 	private JButton btnExportResult;
 	private JButton btnRunGA;
 	private JTextArea txtInfo;
@@ -72,7 +77,7 @@ public class ParameterPanel extends JPanel {
 	private void initialize() {
 		setLayout(new BorderLayout(4, 4));
 		setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
-		setPreferredSize(new Dimension(255, 600));
+		setPreferredSize(new Dimension(265, 680));
 
 		final JPanel formPanel = new JPanel(new GridBagLayout());
 		final GridBagConstraints gbc = new GridBagConstraints();
@@ -101,6 +106,22 @@ public class ParameterPanel extends JPanel {
 		gbc.gridwidth = 2;
 		chkClampBounds = new JCheckBox("Clamp Sensors to Area Bounds", true);
 		formPanel.add(chkClampBounds, gbc);
+
+		addSectionHeader(formPanel, gbc, row++, "Interactive Canvas Editor");
+		cmbEditMode = new JComboBox<>(new String[] {
+				"Drag / Right-Click Delete",
+				"Click to Add Sensor",
+				"Click to Add Hotspot"
+		});
+		cmbEditMode.addActionListener(e -> {
+			final EditMode mode = switch (cmbEditMode.getSelectedIndex()) {
+				case 1 -> EditMode.ADD_SENSOR;
+				case 2 -> EditMode.ADD_HOTSPOT;
+				default -> EditMode.VIEW_DRAG;
+			};
+			frame.setCanvasEditMode(mode);
+		});
+		addComboRow(formPanel, gbc, row++, "Mouse Mode:", cmbEditMode);
 
 		addSectionHeader(formPanel, gbc, row++, "GA Parameters & Operators");
 		txtGenerationLimit = new JTextField("50", 5);
@@ -144,6 +165,12 @@ public class ParameterPanel extends JPanel {
 		gbc.gridy = row++;
 		formPanel.add(btnLoadFromFile, gbc);
 
+		btnSaveXml = new JButton("Save Network XML");
+		btnSaveXml.setMnemonic('s');
+		btnSaveXml.addActionListener(e -> frame.exportCurrentXml());
+		gbc.gridy = row++;
+		formPanel.add(btnSaveXml, gbc);
+
 		btnCalculateArea = new JButton("Calculate Area");
 		btnCalculateArea.setMnemonic('a');
 		btnCalculateArea.addActionListener(e -> frame.calculateCurrentArea());
@@ -155,6 +182,12 @@ public class ParameterPanel extends JPanel {
 		btnRunGA.addActionListener(e -> handleRunGA());
 		gbc.gridy = row++;
 		formPanel.add(btnRunGA, gbc);
+
+		btnBenchmark = new JButton("Compare Operators (Report)");
+		btnBenchmark.setMnemonic('b');
+		btnBenchmark.addActionListener(e -> frame.openBenchmarkDialog());
+		gbc.gridy = row++;
+		formPanel.add(btnBenchmark, gbc);
 
 		btnExportResult = new JButton("Export Result (JSON/CSV)");
 		btnExportResult.setEnabled(false);
@@ -185,11 +218,11 @@ public class ParameterPanel extends JPanel {
 			final JTextField field) {
 		gbc.gridx = 0;
 		gbc.gridy = row;
-		gbc.weightx = 0.55;
+		gbc.weightx = 0.52;
 		panel.add(new JLabel(labelText), gbc);
 
 		gbc.gridx = 1;
-		gbc.weightx = 0.45;
+		gbc.weightx = 0.48;
 		panel.add(field, gbc);
 	}
 
@@ -201,11 +234,11 @@ public class ParameterPanel extends JPanel {
 			final JComboBox<String> combo) {
 		gbc.gridx = 0;
 		gbc.gridy = row;
-		gbc.weightx = 0.45;
+		gbc.weightx = 0.42;
 		panel.add(new JLabel(labelText), gbc);
 
 		gbc.gridx = 1;
-		gbc.weightx = 0.55;
+		gbc.weightx = 0.58;
 		panel.add(combo, gbc);
 	}
 

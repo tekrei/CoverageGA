@@ -18,7 +18,7 @@ public class ExperimentRunner {
 		final File outDir = new File("tests/batch-results");
 		outDir.mkdirs();
 
-		System.out.println("=== Running CoverageGA 3.1.0 Headless Parameter Sweep ===");
+		System.out.println("=== Running CoverageGA 3.2.0 Headless Parameter Sweep ===");
 		final int[] kValues = { 1, 2, 3 };
 		final int[] movementLimits = { 1, 3, 5 };
 

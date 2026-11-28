@@ -11,12 +11,15 @@ import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 import cga.engine.FitnessEvaluator;
 import cga.engine.GANotifier;
 import cga.engine.GeneticAlgorithm;
 import cga.engine.GridCoverageCalculator;
 import cga.io.ResultExporter;
+import cga.io.SensorXMLReader;
+import cga.io.SensorXMLWriter;
 import cga.model.GAParameters;
 import cga.model.GenerationResult;
 import cga.model.NetworkProblem;
@@ -24,13 +27,14 @@ import cga.model.ProblemParameters;
 import cga.operator.CrossoverOperator;
 import cga.operator.RandomStepMutation;
 import cga.operator.SelectionStrategy;
+import cga.ui.AreaPanel.EditMode;
 
 /**
- * Main Swing desktop window featuring AreaPanel, K-coverage heatmap, communication links,
- * and live ConvergencePanel chart.
+ * Main Swing desktop window featuring interactive AreaPanel editing, XML export,
+ * operator comparison benchmarks, K-coverage heatmap, and live ConvergencePanel chart.
  */
 public class CoverageFrame extends JFrame {
-	private static final long serialVersionUID = 3L;
+	private static final long serialVersionUID = 4L;
 
 	private AreaPanel pnlArea;
 	private ConvergencePanel pnlConvergence;
@@ -44,11 +48,12 @@ public class CoverageFrame extends JFrame {
 
 	public CoverageFrame() {
 		initialize();
+		loadDefaultProblemQuietly();
 	}
 
 	private void initialize() {
-		setTitle("CoverageGA 3.1.0 - K-Covered & Connected Sensor Network Optimizer");
-		setSize(720, 620);
+		setTitle("CoverageGA 3.2.0 - K-Covered & Connected Sensor Network Optimizer");
+		setSize(760, 700);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 
@@ -56,17 +61,33 @@ public class CoverageFrame extends JFrame {
 		pnlArea = new AreaPanel();
 		pnlConvergence = new ConvergencePanel();
 
+		pnlArea.setTopologyChangeListener(updated -> {
+			this.currentProblem = updated;
+			this.lastResult = null;
+			pnlParameter.appendInfo("Canvas updated: " + updated.sensorCount()
+					+ " sensors, " + updated.hotspots().size() + " hotspots");
+		});
+
 		final JPanel rightContainer = new JPanel(new BorderLayout(4, 4));
 		rightContainer.add(pnlArea, BorderLayout.CENTER);
 		rightContainer.add(pnlConvergence, BorderLayout.SOUTH);
 
 		final JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, pnlParameter, rightContainer);
 		splitPane.setDividerSize(2);
-		splitPane.setDividerLocation(260);
+		splitPane.setDividerLocation(270);
 
 		setLayout(new BorderLayout());
 		setContentPane(splitPane);
 		setVisible(true);
+	}
+
+	private void loadDefaultProblemQuietly() {
+		try {
+			final NetworkProblem defaultProb = SensorXMLReader.readFromResource("sensorler.xml");
+			setProblem(defaultProb);
+			pnlParameter.appendInfo("Loaded default: sensorler.xml (drag or click canvas to edit)");
+		} catch (final Exception ignored) {
+		}
 	}
 
 	public void setProblem(final NetworkProblem problem) {
@@ -74,6 +95,10 @@ public class CoverageFrame extends JFrame {
 		this.lastResult = null;
 		pnlConvergence.clear();
 		pnlArea.setProblem(problem);
+	}
+
+	public void setCanvasEditMode(final EditMode mode) {
+		pnlArea.setEditMode(mode);
 	}
 
 	public void setShowHeatmap(final boolean show) {
@@ -84,17 +109,24 @@ public class CoverageFrame extends JFrame {
 		pnlArea.setShowCommunicationLinks(show);
 	}
 
+	private NetworkProblem syncProblemFromUi() {
+		final ProblemParameters params = pnlParameter.readProblemParameters();
+		final NetworkProblem synced = pnlArea.toCurrentProblem(params);
+		this.currentProblem = synced;
+		return synced;
+	}
+
 	public void calculateCurrentArea() {
-		if (currentProblem == null || pnlArea.getDisplayedSensors() == null) {
-			JOptionPane.showMessageDialog(this, "Please load a sensor XML file first.", "No Problem Loaded",
-					JOptionPane.WARNING_MESSAGE);
-			return;
-		}
 		try {
-			final ProblemParameters params = pnlParameter.readProblemParameters();
+			final NetworkProblem active = syncProblemFromUi();
+			if (active.sensorCount() == 0) {
+				JOptionPane.showMessageDialog(this, "Please add or load at least one sensor.", "Empty Network",
+						JOptionPane.WARNING_MESSAGE);
+				return;
+			}
 			final GridCoverageCalculator calc = new GridCoverageCalculator(false);
 			final int area = calc.calculateCoveredArea(
-					pnlArea.getDisplayedSensors(), currentProblem.hotspots(), params);
+					active.initialSensors(), active.hotspots(), active.parameters());
 			JOptionPane.showMessageDialog(this, "Total Covered Area: " + area + " px", "Coverage Result",
 					JOptionPane.INFORMATION_MESSAGE);
 		} catch (final IllegalArgumentException ex) {
@@ -109,14 +141,14 @@ public class CoverageFrame extends JFrame {
 			final SelectionStrategy selection,
 			final CrossoverOperator crossover,
 			final boolean saveEliteSnapshots) {
-		if (currentProblem == null) {
-			JOptionPane.showMessageDialog(this, "Please load a sensor XML file first.", "No Problem Loaded",
+		final NetworkProblem runProblem = pnlArea.toCurrentProblem(updatedParams);
+		if (runProblem.sensorCount() == 0) {
+			JOptionPane.showMessageDialog(this, "Please add or load at least one sensor.", "Empty Network",
 					JOptionPane.WARNING_MESSAGE);
 			pnlParameter.onOptimizationFinished(false);
 			return;
 		}
 
-		final NetworkProblem runProblem = currentProblem.withParameters(updatedParams);
 		this.currentProblem = runProblem;
 		pnlConvergence.clear();
 
@@ -163,6 +195,43 @@ public class CoverageFrame extends JFrame {
 		final Thread worker = new Thread(ga::run, "CoverageGA-Engine-Thread");
 		worker.setDaemon(true);
 		worker.start();
+	}
+
+	public void openBenchmarkDialog() {
+		try {
+			final NetworkProblem active = syncProblemFromUi();
+			if (active.sensorCount() == 0) {
+				JOptionPane.showMessageDialog(this, "Please add or load at least one sensor.", "Empty Network",
+						JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+			final GAParameters gaParams = pnlParameter.readGAParameters();
+			final BenchmarkDialog dialog = new BenchmarkDialog(this, active, gaParams);
+			dialog.setVisible(true);
+		} catch (final IllegalArgumentException ex) {
+			JOptionPane.showMessageDialog(this, "Invalid parameter: " + ex.getMessage(), "Input Error",
+					JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	public void exportCurrentXml() {
+		try {
+			final NetworkProblem active = syncProblemFromUi();
+			final JFileChooser chooser = new JFileChooser(new File("."));
+			chooser.setDialogTitle("Save Sensor Network XML");
+			chooser.setFileFilter(new FileNameExtensionFilter("XML Files (*.xml)", "xml"));
+			if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+				File target = chooser.getSelectedFile();
+				if (!target.getName().toLowerCase().endsWith(".xml")) {
+					target = new File(target.getAbsolutePath() + ".xml");
+				}
+				SensorXMLWriter.writeToFile(target, active);
+				pnlParameter.appendInfo("Saved XML: " + target.getName());
+			}
+		} catch (final Exception ex) {
+			JOptionPane.showMessageDialog(this, "Failed to save XML: " + ex.getMessage(), "XML Save Error",
+					JOptionPane.ERROR_MESSAGE);
+		}
 	}
 
 	private void saveSnapshot(final ProblemParameters params, final GenerationResult result) {

@@ -6,7 +6,7 @@
 
     <groupId>cga</groupId>
     <artifactId>coverage-ga</artifactId>
-    <version>3.1.0</version>
+    <version>3.2.0</version>
     <packaging>jar</packaging>
 
     <name>CoverageGA</name>

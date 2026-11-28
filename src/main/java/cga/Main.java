@@ -2,11 +2,14 @@ package cga;
 
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.util.List;
 import javax.swing.SwingUtilities;
 
 import cga.cli.ExperimentRunner;
 import cga.engine.GANotifier;
 import cga.engine.GeneticAlgorithm;
+import cga.engine.OperatorBenchmark;
+import cga.engine.OperatorBenchmark.BenchmarkRow;
 import cga.io.ResultExporter;
 import cga.io.SensorXMLReader;
 import cga.model.GAParameters;
@@ -30,7 +33,8 @@ public final class Main {
 
 		final boolean forceCli = hasFlag(args, "--cli")
 				|| hasFlag(args, "--file")
-				|| hasFlag(args, "--sweep");
+				|| hasFlag(args, "--sweep")
+				|| hasFlag(args, "--benchmark");
 
 		if (GraphicsEnvironment.isHeadless() || forceCli) {
 			runCli(args);
@@ -69,7 +73,30 @@ public final class Main {
 		final float pm = Float.parseFloat(getOption(args, "--pm", "0.1"));
 		final GAParameters gaParams = new GAParameters(popSize, genLimit, pc, pm, Math.min(2, popSize - 1));
 
-		System.out.println("=== CoverageGA 3.1.0 Headless CLI Mode ===");
+		final File outDir = new File(outDirArg);
+		outDir.mkdirs();
+		final String baseName = new File(fileArg).getName().replaceFirst("\\.xml$", "");
+
+		if (hasFlag(args, "--benchmark")) {
+			final int runs = Integer.parseInt(getOption(args, "--runs", "5"));
+			System.out.println("=== CoverageGA 3.2.0 Operator Benchmark (" + runs + " runs/config) ===");
+			System.out.println("Problem : " + fileArg + " | " + params);
+			System.out.println("GA      : " + gaParams);
+
+			final List<BenchmarkRow> rows = OperatorBenchmark.runAllCombinations(problem, gaParams, runs);
+			System.out.println();
+			System.out.println(OperatorBenchmark.formatMarkdownTable(rows));
+
+			final File csvFile = new File(outDir, baseName + "_benchmark.csv");
+			final File mdFile = new File(outDir, baseName + "_benchmark.md");
+			ResultExporter.exportBenchmarkToCsv(csvFile, rows);
+			ResultExporter.exportBenchmarkToMarkdown(mdFile, fileArg, params, gaParams, runs, rows);
+			System.out.println("Saved Benchmark CSV : " + csvFile.getPath());
+			System.out.println("Saved Benchmark MD  : " + mdFile.getPath());
+			return;
+		}
+
+		System.out.println("=== CoverageGA 3.2.0 Headless CLI Mode ===");
 		System.out.println("Problem : " + fileArg + " | " + params);
 		System.out.println("GA      : " + gaParams);
 
@@ -83,9 +110,6 @@ public final class Main {
 
 		final GenerationResult result = ga.run();
 
-		final File outDir = new File(outDirArg);
-		outDir.mkdirs();
-		final String baseName = new File(fileArg).getName().replaceFirst("\\.xml$", "");
 		final File jsonFile = new File(outDir, baseName + "_result.json");
 		final File csvFile = new File(outDir, baseName + "_sensors.csv");
 
@@ -116,13 +140,15 @@ public final class Main {
 
 	private static void printUsage() {
 		System.out.println("""
-				Usage: java -jar coverage-ga-3.1.0.jar [options]
+				Usage: java -jar coverage-ga-3.2.0.jar [options]
 
 				Runs in Swing GUI mode automatically when a display is available,
 				or falls back to headless CLI mode when no X11/display is detected.
 
 				Options:
 				  --cli                 Force headless CLI mode
+				  --benchmark           Compare Selection x Crossover operator combinations
+				  --runs <int>          Number of runs per operator combination in benchmark (default: 5)
 				  --file <path>         Input sensor XML file or resource (default: sensorler2.xml)
 				  --k <int>             Override k-covered requirement
 				  --move <int>          Override sensor movement limit
@@ -130,7 +156,7 @@ public final class Main {
 				  --gen <int>           Generation limit (default: 100)
 				  --pc <float>          Crossover probability [0..1] (default: 0.75)
 				  --pm <float>          Mutation probability [0..1] (default: 0.1)
-				  --out <dir>           Output directory for JSON/CSV results (default: output)
+				  --out <dir>           Output directory for reports/results (default: output)
 				  --sweep               Run full multi-parameter batch experiment sweep
 				  -h, --help            Show this help message
 				""");

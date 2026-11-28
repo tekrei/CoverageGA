@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-11-28
+
+### Added
+- **Interactive Canvas Editing (`AreaPanel`):** Click to add sensors or hotspots, drag nodes to reposition them in real time, and right-click to remove nodes directly on the map.
+- **XML Export (`SensorXMLWriter`):** Export initial, edited, or GA-optimized sensor deployments back into valid `<SensorProblem>` XML files from the GUI.
+- **Operator Benchmark & Comparison Report (`OperatorBenchmark`, `BenchmarkDialog`):** Compare *Tournament vs. Roulette Wheel* selection and *Single-Point vs. Uniform* crossover across multiple runs with statistical metrics (min/mean/max fitness, covered area, runtime, feasibility rate) and CSV/Markdown report export, accessible from both GUI and CLI (`--benchmark`).
+
+### Changed
+- Upgraded Maven plugins (`maven-surefire-plugin` 3.6.1, `maven-jar-plugin` 3.5.1), JUnit Jupiter (6.1.3), and GitHub Actions workflows (`checkout@v7`, `setup-java@v6`, `codeql-action@v4`).
+
 ## [3.1.0] - 2026-11-28
 
 ### Added
@@ -23,16 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Parallel Fitness Evaluation:** Enabled multi-core parallel population evaluation using parallel streams in `GeneticAlgorithm`.
 - **Pluggable GA Operators:** Added `SelectionStrategy` (`TournamentSelection`), `CrossoverOperator` (`SinglePointCrossover`, `UniformCrossover`), and `MutationOperator` (`RandomStepMutation`).
 - **Result Export & Unit Tests:** Added `ResultExporter` (JSON and CSV) and JUnit 5 test suite (`GeneticAlgorithmTest`).
-
-### Changed
-- **Immutable Domain Models:** Replaced mutable models and legacy `Vector` collections with Java 17 `record` types and `List`.
-- **Dependency Injection:** Replaced global `SensorInfo` Singleton state with explicit `NetworkProblem` instances.
-- **Unified Resource Directory:** Consolidated XML problem configurations and DTD into `resources/`.
-
-### Fixed
-- Fixed `Circle.setY` coordinate mutation bug, `Circle.getIntersectionPoints` radius formula, and `Chromosome` shallow gene copying.
-- Fixed `isKCovered` hotspot evaluation to use sensor sensing radius rather than exact center-point equality.
-- Enforced Swing Event Dispatch Thread (EDT) safety and hardened `SensorXMLReader` against XXE attacks.
 
 ## [1.0.0] - 2008-05-02
 

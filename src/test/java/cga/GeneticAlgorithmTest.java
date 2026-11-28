@@ -6,15 +6,22 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import cga.engine.ConnectivityAnalyzer;
 import cga.engine.FitnessEvaluator;
 import cga.engine.GeneticAlgorithm;
 import cga.engine.GridCoverageCalculator;
+import cga.engine.OperatorBenchmark;
+import cga.engine.OperatorBenchmark.BenchmarkRow;
+import cga.io.ResultExporter;
 import cga.io.SensorXMLReader;
+import cga.io.SensorXMLWriter;
 import cga.model.Chromosome;
 import cga.model.GAParameters;
 import cga.model.GenerationResult;
@@ -36,6 +43,49 @@ class GeneticAlgorithmTest {
 		assertEquals(20, problem.sensorCount());
 		assertEquals(4, problem.hotspots().size());
 		assertEquals(2, problem.parameters().kCovered());
+	}
+
+	@Test
+	void testXmlRoundTripExportAndReload(@TempDir final Path tempDir) throws Exception {
+		final ProblemParameters params = new ProblemParameters(350, 300, 45, 2, 4, true);
+		final List<Sensor> sensors = List.of(
+				new Sensor(0, 100, 120),
+				new Sensor(1, 200, 180, 65));
+		final List<Hotspot> hotspots = List.of(new Hotspot(0, 150, 150));
+		final NetworkProblem original = new NetworkProblem(params, sensors, hotspots);
+
+		final File xmlFile = tempDir.resolve("exported_network.xml").toFile();
+		SensorXMLWriter.writeToFile(xmlFile, original);
+
+		final NetworkProblem reloaded = SensorXMLReader.readFromFile(xmlFile);
+		assertEquals(350, reloaded.parameters().areaWidth());
+		assertEquals(300, reloaded.parameters().areaHeight());
+		assertEquals(45, reloaded.parameters().sensorRadius());
+		assertEquals(2, reloaded.parameters().kCovered());
+		assertEquals(2, reloaded.sensorCount());
+		assertEquals(65, reloaded.initialSensors().get(1).effectiveRadius(45));
+		assertEquals(1, reloaded.hotspots().size());
+	}
+
+	@Test
+	void testOperatorBenchmarkAndReportExport(@TempDir final Path tempDir) throws Exception {
+		final NetworkProblem problem = SensorXMLReader.readFromResource("sensor.xml");
+		final GAParameters gaParams = new GAParameters(20, 15, 0.75f, 0.15f, 2);
+
+		final List<BenchmarkRow> rows = OperatorBenchmark.runAllCombinations(problem, gaParams, 2);
+		assertEquals(4, rows.size());
+		for (final BenchmarkRow row : rows) {
+			assertEquals(2, row.runs());
+			assertTrue(row.maxFitness() >= row.minFitness());
+		}
+
+		final File csvFile = tempDir.resolve("benchmark.csv").toFile();
+		final File mdFile = tempDir.resolve("benchmark.md").toFile();
+		ResultExporter.exportBenchmarkToCsv(csvFile, rows);
+		ResultExporter.exportBenchmarkToMarkdown(mdFile, "sensor.xml", problem.parameters(), gaParams, 2, rows);
+
+		assertTrue(csvFile.exists() && csvFile.length() > 50);
+		assertTrue(mdFile.exists() && mdFile.length() > 100);
 	}
 
 	@Test
