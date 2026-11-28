@@ -1,3 +1,11 @@
 **/*.class
 *.class
 bin/
+target/
+.project
+.classpath
+.settings/
+*.log
+elite_*.jpg
+bas.jpg
+tests/*/

@@ -1,25 +1,13 @@
-/**
- *  This file is part of CoverageGA
- *  
- *  CoverageGA is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or 
- *  (at your option) any later version.
- *  
- *  CoverageGA is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *  
- *  You should have received a copy of the GNU General Public License
- *  along with CoverageGA.  If not, see <http://www.gnu.org/licenses/>. 
- */
 package cga.utility;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.Vector;
 
 import cga.data.Circle;
@@ -29,11 +17,17 @@ import cga.data.SensorInfo;
 import cga.data.ga.Movement;
 
 public class GeneticAlgorithmUtility {
-	private static GeneticAlgorithmUtility instance = null;
+	private static volatile GeneticAlgorithmUtility instance = null;
+	private static final int INVALID_COVERAGE_PENALTY = -100_000_000;
 
 	public static GeneticAlgorithmUtility getInstance() {
-		if (instance == null)
-			instance = new GeneticAlgorithmUtility();
+		if (instance == null) {
+			synchronized (GeneticAlgorithmUtility.class) {
+				if (instance == null) {
+					instance = new GeneticAlgorithmUtility();
+				}
+			}
+		}
 		return instance;
 	}
 
@@ -54,40 +48,44 @@ public class GeneticAlgorithmUtility {
 	}
 
 	public int calculateArea(final Vector<Sensor> sensors, final SensorInfo sensorInfo, final String fileNamePrefix,
-			final boolean resimKaydet) {
-		// background must be white
+			final boolean saveImage) {
+		if (g2d == null || image == null
+				|| image.getWidth() != sensorInfo.parameter.getAreaWidth()
+				|| image.getHeight() != sensorInfo.parameter.getAreaHeight()) {
+			initImage(null);
+		}
 		g2d.setPaint(Color.WHITE);
 		g2d.fill(new Rectangle2D.Double(0, 0, sensorInfo.parameter.getAreaWidth(),
 				sensorInfo.parameter.getAreaHeight()));
-		// draw sensors
 		SensorDrawUtility.drawSensors(g2d, sensorInfo, sensors);
-		// draw hotspots
 		g2d.setColor(Color.BLUE);
 		SensorDrawUtility.drawHotspots(g2d, sensorInfo.parameter.sensorRadius, sensorInfo.getHotSpots());
-		// calculate area
-		return SensorUtility.calculateArea(image, fileNamePrefix, resimKaydet);
+		return SensorUtility.calculateArea(image, fileNamePrefix, saveImage);
 	}
 
 	public int calculateFitness(final Vector<Sensor> sensors, final SensorInfo sensorInfo) {
-		final int coverageArea = calculateArea(sensors, sensorInfo, null, false);
+		if (!isKCovered(sensors, sensorInfo)) {
+			return INVALID_COVERAGE_PENALTY;
+		}
 		final int connectedComponentCount = countConnectedComponents(sensors);
-		final int distanceBetweenConComps = distanceBetweenConnectedComponents(connectedComponentCount, sensors);
-		final int connectivityFitness = distanceBetweenConComps * connectedComponentCount;
-		// if hotspots are not k-covered
-		if (!isKCovered(sensors, sensorInfo))
-			return -100000000;
-		// if not all sensors are connected
-		if (connectedComponentCount > 1)
-			return -connectivityFitness;
-		return coverageArea;
+		if (connectedComponentCount > 1) {
+			final int distanceBetweenConComps = distanceBetweenConnectedComponents(connectedComponentCount, sensors);
+			return -(distanceBetweenConComps * connectedComponentCount);
+		}
+		return calculateArea(sensors, sensorInfo, null, false);
 	}
 
 	protected int distanceBetweenConnectedComponents(final int connectedComponentCount, final Vector<Sensor> sensors) {
-		final Vector<Sensor>[] connectedComponents = new Vector[connectedComponentCount];
+		@SuppressWarnings("unchecked")
+		final List<Sensor>[] connectedComponents = new ArrayList[connectedComponentCount];
+		for (int i = 0; i < connectedComponentCount; i++) {
+			connectedComponents[i] = new ArrayList<>();
+		}
 		for (final Sensor sensor : sensors) {
-			if (connectedComponents[sensor.getConnectedComponentNumber() - 1] == null)
-				connectedComponents[sensor.getConnectedComponentNumber() - 1] = new Vector<Sensor>();
-			connectedComponents[sensor.getConnectedComponentNumber() - 1].add(sensor);
+			final int idx = sensor.getConnectedComponentNumber() - 1;
+			if (idx >= 0 && idx < connectedComponentCount) {
+				connectedComponents[idx].add(sensor);
+			}
 		}
 		int totalDistance = 0;
 		for (int i = 0; i < connectedComponents.length; i++) {
@@ -98,115 +96,108 @@ public class GeneticAlgorithmUtility {
 		return totalDistance;
 	}
 
-	private int countConnectedComponents(final Vector<Sensor> _sensors) {
-		createNeighbourhood(_sensors);
+	private int countConnectedComponents(final Vector<Sensor> sensors) {
+		createNeighbourhood(sensors);
 		int groupNumber = 0;
-		for (final Sensor _sensor : _sensors) {
-			if (_sensor.getStatus() == Sensor.WHITE) {
-				dfs(_sensor, ++groupNumber);
+		for (final Sensor sensor : sensors) {
+			if (sensor.getStatus() == Sensor.WHITE) {
+				bfs(sensor, ++groupNumber);
 			}
 		}
 		return groupNumber;
 	}
 
 	private void createNeighbourhood(final Vector<Sensor> sensors) {
+		final int size = sensors.size();
 		for (final Sensor sensor : sensors) {
 			sensor.clearNeighbours();
 			sensor.setStatus(Sensor.WHITE);
-			for (final Sensor _sensor : sensors) {
-				if (sensor.equals(_sensor))
-					continue;
-				if (sensor.connectedTo(_sensor)) {
-					sensor.addNeighbour(_sensor);
+		}
+		for (int i = 0; i < size; i++) {
+			final Sensor s1 = sensors.get(i);
+			for (int j = i + 1; j < size; j++) {
+				final Sensor s2 = sensors.get(j);
+				if (s1.connectedTo(s2)) {
+					s1.addNeighbour(s2);
+					s2.addNeighbour(s1);
 				}
 			}
 		}
 	}
 
-	private void dfs(final Sensor _sensor, final int _connectedComponentGroup) {
-		if (_sensor.getStatus() == Sensor.WHITE) {
-			_sensor.setStatus(Sensor.BLACK);
-			_sensor.setConnectedComponentNumber(_connectedComponentGroup);
-			if (_sensor.getNeighbours() != null) {
-				for (final Sensor neighbour : _sensor.getNeighbours()) {
-					dfs(neighbour, _connectedComponentGroup);
+	private void bfs(final Sensor startSensor, final int connectedComponentGroup) {
+		final Deque<Sensor> queue = new ArrayDeque<>();
+		startSensor.setStatus(Sensor.BLACK);
+		startSensor.setConnectedComponentNumber(connectedComponentGroup);
+		queue.add(startSensor);
+
+		while (!queue.isEmpty()) {
+			final Sensor current = queue.poll();
+			if (current.getNeighbours() != null) {
+				for (final Sensor neighbour : current.getNeighbours()) {
+					if (neighbour.getStatus() == Sensor.WHITE) {
+						neighbour.setStatus(Sensor.BLACK);
+						neighbour.setConnectedComponentNumber(connectedComponentGroup);
+						queue.add(neighbour);
+					}
 				}
 			}
 		}
 	}
 
-	private int distanceBetween(final Vector<Sensor> group1, final Vector<Sensor> group2) {
-		int min = Integer.MAX_VALUE;
+	private int distanceBetween(final List<Sensor> group1, final List<Sensor> group2) {
+		double minSq = Double.MAX_VALUE;
 		for (final Circle group1Sensor : group1) {
 			for (final Circle group2Sensor : group2) {
-				final int distance = (int) group1Sensor.getPoint().distance(group2Sensor.getPoint());
-				if (distance < min) {
-					min = distance;
+				final double distSq = group1Sensor.getPoint().distanceSq(group2Sensor.getPoint());
+				if (distSq < minSq) {
+					minSq = distSq;
 				}
 			}
 		}
-		return min;
+		return (minSq == Double.MAX_VALUE) ? 0 : (int) Math.sqrt(minSq);
 	}
 
-	public void initImage(final Graphics2D _g2d) {
-		if (_g2d == null) {
-			image = new BufferedImage(SensorInfo.getInstance().parameter.getAreaWidth(),
-					SensorInfo.getInstance().parameter.getAreaHeight(), BufferedImage.TYPE_INT_RGB);
+	public void initImage(final Graphics2D externalG2d) {
+		if (externalG2d == null) {
+			final int width = Math.max(1, SensorInfo.getInstance().parameter.getAreaWidth());
+			final int height = Math.max(1, SensorInfo.getInstance().parameter.getAreaHeight());
+			image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
 			g2d = image.createGraphics();
 		} else {
-			g2d = _g2d;
+			g2d = externalG2d;
 		}
 	}
 
 	protected boolean isConnected(final Vector<Sensor> sensors) {
-		// Create graph
-		createNeighbourhood(sensors);
-		traverseNeighbourhood(sensors);
-		for (final Sensor sensor : sensors) {
-			if (sensor.getStatus() == Sensor.WHITE)
-				return false;
+		if (sensors == null || sensors.isEmpty()) {
+			return true;
 		}
-		return true;
+		return countConnectedComponents(sensors) == 1;
 	}
 
-	/*
-	 * check if there are k-covered sensors over hotspots
-	 */
 	private boolean isKCovered(final Vector<Sensor> sensors, final SensorInfo sensorInfo) {
-		final int kCovered = SensorInfo.getInstance().parameter.kCovered;
-		// traverse all hotspots
+		final int kCovered = sensorInfo.parameter.kCovered;
+		final double radiusSq = Math.pow(sensorInfo.parameter.sensorRadius, 2);
+
 		for (final Hotspot hotSpot : sensorInfo.getHotSpots()) {
 			int covered = 0;
 			for (final Sensor sensor : sensors) {
-				if ((hotSpot.getX() == sensor.getX()) && (hotSpot.getY() == sensor.getY())) {
+				if (hotSpot.getPoint().distanceSq(sensor.getPoint()) <= radiusSq) {
 					covered++;
+					if (covered >= kCovered) {
+						break;
+					}
 				}
 			}
-			if (covered < kCovered)
+			if (covered < kCovered) {
 				return false;
+			}
 		}
 		return true;
 	}
 
-	protected void setImage(final Graphics2D _g2d) {
-		g2d = _g2d;
-	}
-
-	private void traverseNeighbourhood(final Vector<Sensor> _sensors) {
-		final Vector<Sensor> tempSensors = new Vector<Sensor>();
-		tempSensors.add(_sensors.get(0));
-		tempSensors.get(0).setStatus(Sensor.GRAY);
-		while (tempSensors.size() > 0) {
-			final Sensor sensor = tempSensors.remove(0);
-			if (sensor.getNeighbours() != null) {
-				for (final Sensor neighbour : sensor.getNeighbours()) {
-					if (neighbour.getStatus() == Sensor.WHITE) {
-						neighbour.setStatus(Sensor.GRAY);
-						tempSensors.add(neighbour);
-					}
-				}
-			}
-			sensor.setStatus(Sensor.BLACK);
-		}
+	protected void setImage(final Graphics2D externalG2d) {
+		g2d = externalG2d;
 	}
 }

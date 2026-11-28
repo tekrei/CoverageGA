@@ -1,50 +1,52 @@
-/**
- *  This file is part of CoverageGA
- *  
- *  CoverageGA is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or 
- *  (at your option) any later version.
- *  
- *  CoverageGA is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *  
- *  You should have received a copy of the GNU General Public License
- *  along with CoverageGA.  If not, see <http://www.gnu.org/licenses/>. 
- */
 package cga.utility;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.io.File;
-
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.imageio.ImageIO;
 
 public class SensorUtility {
-	private static int WHITE_PIXEL = Color.WHITE.getRGB();
+	private static final Logger LOGGER = Logger.getLogger(SensorUtility.class.getName());
+	private static final int WHITE_PIXEL = Color.WHITE.getRGB();
 
 	public static int calculateArea(final BufferedImage image, String prefix, final boolean saveImage) {
-		if (prefix == null)
+		if (image == null) {
+			return 0;
+		}
+		if (prefix == null) {
 			prefix = "";
-		int toplamRenkliPiksel = 0;
-		// Resmi piksel piksel dolasalim
+		}
+		int coloredPixels = 0;
 		try {
-			if (saveImage)
+			if (saveImage) {
 				ImageIO.write(image, "jpg", new File(prefix + "bas.jpg"));
-			for (int j = 0; j < image.getHeight(); j++) {
-				for (int i = 0; i < image.getWidth(); i++) {
-					if (image.getRGB(i, j) != WHITE_PIXEL) {
-						toplamRenkliPiksel++;
-						image.setRGB(i, j, WHITE_PIXEL);
+			}
+			if (image.getRaster().getDataBuffer() instanceof DataBufferInt dataBuffer) {
+				final int[] pixels = dataBuffer.getData();
+				for (final int pixel : pixels) {
+					if (pixel != WHITE_PIXEL) {
+						coloredPixels++;
+					}
+				}
+				Arrays.fill(pixels, WHITE_PIXEL);
+			} else {
+				for (int j = 0; j < image.getHeight(); j++) {
+					for (int i = 0; i < image.getWidth(); i++) {
+						if (image.getRGB(i, j) != WHITE_PIXEL) {
+							coloredPixels++;
+							image.setRGB(i, j, WHITE_PIXEL);
+						}
 					}
 				}
 			}
-
-		} catch (final Exception e) {
-			e.printStackTrace();
+		} catch (final IOException e) {
+			LOGGER.log(Level.WARNING, "Failed to save coverage image", e);
 		}
-		return toplamRenkliPiksel;
+		return coloredPixels;
 	}
 }

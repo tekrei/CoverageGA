@@ -1,29 +1,10 @@
-/**
- *  This file is part of CoverageGA
- *  
- *  CoverageGA is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or 
- *  (at your option) any later version.
- *  
- *  CoverageGA is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *  
- *  You should have received a copy of the GNU General Public License
- *  along with CoverageGA.  If not, see <http://www.gnu.org/licenses/>. 
- */
 package cga.data.ga;
 
+import java.util.concurrent.ThreadLocalRandom;
 import cga.data.SensorInfo;
-import cga.ga.GeneticAlgorithm;
 
-public class Chromosome {
-
-	//fitness value of this chromosome
+public class Chromosome implements Cloneable {
 	private int fitness;
-	// we are stroing movements as genes of chromosome
 	private final Movement[] genes;
 
 	public Chromosome(final int sensorCount) {
@@ -33,35 +14,32 @@ public class Chromosome {
 		}
 	}
 
-	/**
-	 * generate random genes
-	 * 
-	 * @param sensorCount
-	 */
 	public Chromosome(final int sensorCount, final boolean random) {
 		genes = new Movement[sensorCount];
 		if (random) {
 			for (int i = 0; i < genes.length; i++) {
-				genes[i] = new Movement(generateRandomMovement(),
-						generateRandomMovement());
+				genes[i] = new Movement(generateRandomMovement(), generateRandomMovement());
+			}
+		} else {
+			for (int i = 0; i < genes.length; i++) {
+				genes[i] = new Movement(0, 0);
 			}
 		}
 	}
 
 	@Override
-	public Object clone() {
+	public Chromosome clone() {
 		final Chromosome chr = new Chromosome(genes.length, false);
 		for (int i = 0; i < genes.length; i++) {
-			chr.setGene(i, genes[i]);
+			chr.setGene(i, genes[i] != null ? genes[i].copy() : new Movement(0, 0));
 		}
 		chr.setFitness(fitness);
 		return chr;
 	}
 
 	public int generateRandomMovement() {
-		final int high = SensorInfo.getInstance().parameter.movementLimit;
-		final int low = -SensorInfo.getInstance().parameter.movementLimit;
-		return GeneticAlgorithm.RANDOM_NUMBER_GENERATOR.nextInt(high - low + 1) + low;
+		final int limit = Math.max(0, SensorInfo.getInstance().parameter.movementLimit);
+		return ThreadLocalRandom.current().nextInt(-limit, limit + 1);
 	}
 
 	public int getFitness() {

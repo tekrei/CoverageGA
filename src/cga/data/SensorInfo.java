@@ -1,65 +1,52 @@
-/**
- *  This file is part of CoverageGA
- *  
- *  CoverageGA is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or 
- *  (at your option) any later version.
- *  
- *  CoverageGA is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *  
- *  You should have received a copy of the GNU General Public License
- *  along with CoverageGA.  If not, see <http://www.gnu.org/licenses/>. 
- */
 package cga.data;
 
 import java.util.Vector;
-
 import cga.data.ga.GAParameters;
 
 public class SensorInfo {
-
-	private static SensorInfo instance = null;
+	private static volatile SensorInfo instance = null;
 
 	public static SensorInfo getInstance() {
-		if (instance == null)
-			instance = new SensorInfo();
+		if (instance == null) {
+			synchronized (SensorInfo.class) {
+				if (instance == null) {
+					instance = new SensorInfo();
+				}
+			}
+		}
 		return instance;
 	}
 
-	public static void load(final Parameter _parameter,
-			final Vector<Hotspot> _hotspots, final Vector<Sensor> _sensors) {
-		getInstance().parameter = _parameter;
-		getInstance().setHotSpots(_hotspots);
-		getInstance().setSensors(_sensors);
+	public static void load(final Parameter parameter, final Vector<Hotspot> hotspots, final Vector<Sensor> sensors) {
+		final SensorInfo info = getInstance();
+		info.parameter = parameter;
+		info.setHotSpots(hotspots);
+		info.setSensors(sensors);
 	}
 
 	public boolean saveEliteImage = false;
-
 	public GAParameters gaParameter;
 	private Vector<Hotspot> hotspots;
 	public Parameter parameter;
-
 	private Vector<Sensor> sensors;
 
 	private SensorInfo() {
 		parameter = new Parameter();
 		gaParameter = new GAParameters();
+		hotspots = new Vector<>();
+		sensors = new Vector<>();
 	}
 
 	public void addHotspot(final Hotspot hotspot) {
 		if (hotspots == null) {
-			hotspots = new Vector<Hotspot>();
+			hotspots = new Vector<>();
 		}
 		hotspots.add(hotspot);
 	}
 
 	public void addSensor(final Sensor sensor) {
 		if (sensors == null) {
-			sensors = new Vector<Sensor>();
+			sensors = new Vector<>();
 		}
 		sensors.add(sensor);
 	}
@@ -69,15 +56,14 @@ public class SensorInfo {
 	}
 
 	public Sensor getSensor(final int i) {
-		if (sensors != null)
+		if (sensors != null && i >= 0 && i < sensors.size()) {
 			return sensors.get(i);
+		}
 		return null;
 	}
 
 	public int getSensorCount() {
-		if (sensors != null)
-			return sensors.size();
-		return 0;
+		return sensors != null ? sensors.size() : 0;
 	}
 
 	public Vector<Sensor> getSensors() {
@@ -85,32 +71,38 @@ public class SensorInfo {
 	}
 
 	public void setHotSpots(final Vector<Hotspot> areaHotSpots) {
-		hotspots = areaHotSpots;
+		this.hotspots = areaHotSpots != null ? areaHotSpots : new Vector<>();
 	}
 
 	public void setSensors(final Vector<Sensor> sensorler) {
-		sensors = sensorler;
+		this.sensors = sensorler != null ? sensorler : new Vector<>();
 	}
 
 	@Override
 	public String toString() {
-		String str = onlyParameters();
-		for (final Sensor sensor : sensors) {
-			str += "\n" + sensor;
+		final StringBuilder sb = new StringBuilder(onlyParameters());
+		if (sensors != null) {
+			for (final Sensor sensor : sensors) {
+				sb.append('\n').append(sensor);
+			}
 		}
-		for (final Hotspot hs : hotspots) {
-			str += "\n" + hs;
+		if (hotspots != null) {
+			for (final Hotspot hs : hotspots) {
+				sb.append('\n').append(hs);
+			}
 		}
-		return str;
+		return sb.toString();
 	}
 
 	public String onlyParameters() {
-		String str = parameter.toString();
-		str += "\n" + gaParameter;
-		return str;
+		return parameter + "\n" + gaParameter;
 	}
 
 	public void reset() {
-		instance = new SensorInfo();
+		this.parameter = new Parameter();
+		this.gaParameter = new GAParameters();
+		this.hotspots = new Vector<>();
+		this.sensors = new Vector<>();
+		this.saveEliteImage = false;
 	}
 }

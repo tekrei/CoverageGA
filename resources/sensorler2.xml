@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE sensor SYSTEM "src/cga/data/sensor.dtd">
 <SensorProblem areaWidth="400" areaHeight="400">
 	<Sensors radius="50">
 		<Sensor x="400" y="400" />
