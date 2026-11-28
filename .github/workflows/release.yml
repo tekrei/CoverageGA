@@ -3,10 +3,10 @@ name: Release CoverageGA
 on:
   push:
     tags:
-      - 'v*' # v3.0.0, v3.1.0 gibi tag pushlandığında tetiklenir
+      - 'v*'
 
 permissions:
-  contents: write # GitHub Release oluşturmak ve JAR yüklemek için gerekli
+  contents: write
 
 jobs:
   build-and-release:

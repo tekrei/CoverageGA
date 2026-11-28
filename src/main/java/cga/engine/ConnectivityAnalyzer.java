@@ -7,19 +7,17 @@ import java.util.List;
 import cga.model.Sensor;
 
 /**
- * Stateless graph connectivity analyzer for wireless sensor networks.
- * Computes connected components via iterative BFS and inter-component minimum distances.
+ * Stateless graph connectivity analyzer supporting homogeneous and heterogeneous sensor ranges.
  */
 public final class ConnectivityAnalyzer {
 	private ConnectivityAnalyzer() {
 	}
 
-	public static int countConnectedComponents(final List<Sensor> sensors, final double communicationRange) {
+	public static int countConnectedComponents(final List<Sensor> sensors, final int defaultRadius) {
 		final int n = sensors.size();
 		if (n == 0) {
 			return 0;
 		}
-		final double rangeSq = communicationRange * communicationRange;
 		final boolean[] visited = new boolean[n];
 		final Deque<Integer> queue = new ArrayDeque<>();
 		int components = 0;
@@ -33,7 +31,7 @@ public final class ConnectivityAnalyzer {
 					final int curr = queue.poll();
 					final Sensor s1 = sensors.get(curr);
 					for (int next = 0; next < n; next++) {
-						if (!visited[next] && s1.distanceSqTo(sensors.get(next)) <= rangeSq) {
+						if (!visited[next] && s1.isConnectedTo(sensors.get(next), defaultRadius)) {
 							visited[next] = true;
 							queue.add(next);
 						}
@@ -44,12 +42,11 @@ public final class ConnectivityAnalyzer {
 		return components;
 	}
 
-	public static int computeConnectivityPenalty(final List<Sensor> sensors, final double communicationRange) {
+	public static int computeConnectivityPenalty(final List<Sensor> sensors, final int defaultRadius) {
 		final int n = sensors.size();
 		if (n <= 1) {
 			return 0;
 		}
-		final double rangeSq = communicationRange * communicationRange;
 		final int[] componentIds = new int[n];
 		final List<List<Sensor>> components = new ArrayList<>();
 		final Deque<Integer> queue = new ArrayDeque<>();
@@ -66,7 +63,7 @@ public final class ConnectivityAnalyzer {
 					final int curr = queue.poll();
 					final Sensor s1 = sensors.get(curr);
 					for (int next = 0; next < n; next++) {
-						if (componentIds[next] == 0 && s1.distanceSqTo(sensors.get(next)) <= rangeSq) {
+						if (componentIds[next] == 0 && s1.isConnectedTo(sensors.get(next), defaultRadius)) {
 							componentIds[next] = compId;
 							group.add(sensors.get(next));
 							queue.add(next);

@@ -6,7 +6,6 @@ import java.util.Objects;
 
 /**
  * Encapsulates a complete K-covered connected sensor network optimization problem instance.
- * Replaces the legacy global Singleton state to enable thread-safe parallel runs.
  */
 public final class NetworkProblem {
 	private final ProblemParameters parameters;
@@ -40,8 +39,14 @@ public final class NetworkProblem {
 
 	public List<Sensor> deploy(final Chromosome chromosome) {
 		final List<Sensor> deployed = new ArrayList<>(initialSensors.size());
+		final boolean clamp = parameters.clampToBounds();
+		final int w = parameters.areaWidth();
+		final int h = parameters.areaHeight();
+
 		for (int i = 0; i < initialSensors.size(); i++) {
-			deployed.add(initialSensors.get(i).move(chromosome.gene(i)));
+			final Sensor base = initialSensors.get(i);
+			final Movement mov = chromosome.gene(i);
+			deployed.add(clamp ? base.moveClamped(mov, w, h) : base.move(mov));
 		}
 		return List.copyOf(deployed);
 	}

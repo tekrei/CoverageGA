@@ -12,7 +12,7 @@ import cga.model.ProblemParameters;
 import cga.model.Sensor;
 
 /**
- * Canvas panel rendering the sensor field, coverage circles, and target hotspots.
+ * Canvas panel rendering the sensor field, K-coverage heatmap, communication links, and hotspots.
  */
 public class AreaPanel extends JPanel {
 	private static final long serialVersionUID = 3L;
@@ -20,6 +20,8 @@ public class AreaPanel extends JPanel {
 	private ProblemParameters parameters;
 	private List<Sensor> displayedSensors;
 	private List<Hotspot> hotspots;
+	private boolean showHeatmap = true;
+	private boolean showCommunicationLinks = true;
 
 	public AreaPanel() {
 		setPreferredSize(new Dimension(420, 420));
@@ -40,6 +42,16 @@ public class AreaPanel extends JPanel {
 		repaint();
 	}
 
+	public void setShowHeatmap(final boolean showHeatmap) {
+		this.showHeatmap = showHeatmap;
+		repaint();
+	}
+
+	public void setShowCommunicationLinks(final boolean showCommunicationLinks) {
+		this.showCommunicationLinks = showCommunicationLinks;
+		repaint();
+	}
+
 	public List<Sensor> getDisplayedSensors() {
 		return displayedSensors;
 	}
@@ -48,7 +60,8 @@ public class AreaPanel extends JPanel {
 	protected void paintComponent(final Graphics g) {
 		super.paintComponent(g);
 		if (parameters != null) {
-			SensorDrawUtility.drawSensorNetwork((Graphics2D) g, parameters, displayedSensors, hotspots);
+			SensorDrawUtility.drawSensorNetwork(
+					(Graphics2D) g, parameters, displayedSensors, hotspots, showHeatmap, showCommunicationLinks);
 		}
 	}
 }

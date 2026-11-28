@@ -7,10 +7,12 @@ import javax.imageio.ImageIO;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
+import cga.engine.FitnessEvaluator;
 import cga.engine.GANotifier;
 import cga.engine.GeneticAlgorithm;
 import cga.engine.GridCoverageCalculator;
@@ -19,14 +21,19 @@ import cga.model.GAParameters;
 import cga.model.GenerationResult;
 import cga.model.NetworkProblem;
 import cga.model.ProblemParameters;
+import cga.operator.CrossoverOperator;
+import cga.operator.RandomStepMutation;
+import cga.operator.SelectionStrategy;
 
 /**
- * Main Swing desktop window for CoverageGA 3.0.0.
+ * Main Swing desktop window featuring AreaPanel, K-coverage heatmap, communication links,
+ * and live ConvergencePanel chart.
  */
 public class CoverageFrame extends JFrame {
 	private static final long serialVersionUID = 3L;
 
 	private AreaPanel pnlArea;
+	private ConvergencePanel pnlConvergence;
 	private ParameterPanel pnlParameter;
 	private NetworkProblem currentProblem;
 	private GenerationResult lastResult;
@@ -40,17 +47,22 @@ public class CoverageFrame extends JFrame {
 	}
 
 	private void initialize() {
-		setTitle("CoverageGA 3.0.0 - K-Covered & Connected Sensor Network Optimizer");
-		setSize(680, 500);
+		setTitle("CoverageGA 3.1.0 - K-Covered & Connected Sensor Network Optimizer");
+		setSize(720, 620);
 		setLocationRelativeTo(null);
 		setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 
 		pnlParameter = new ParameterPanel(this);
 		pnlArea = new AreaPanel();
+		pnlConvergence = new ConvergencePanel();
 
-		final JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, pnlParameter, pnlArea);
+		final JPanel rightContainer = new JPanel(new BorderLayout(4, 4));
+		rightContainer.add(pnlArea, BorderLayout.CENTER);
+		rightContainer.add(pnlConvergence, BorderLayout.SOUTH);
+
+		final JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, pnlParameter, rightContainer);
 		splitPane.setDividerSize(2);
-		splitPane.setDividerLocation(240);
+		splitPane.setDividerLocation(260);
 
 		setLayout(new BorderLayout());
 		setContentPane(splitPane);
@@ -60,7 +72,16 @@ public class CoverageFrame extends JFrame {
 	public void setProblem(final NetworkProblem problem) {
 		this.currentProblem = problem;
 		this.lastResult = null;
+		pnlConvergence.clear();
 		pnlArea.setProblem(problem);
+	}
+
+	public void setShowHeatmap(final boolean show) {
+		pnlArea.setShowHeatmap(show);
+	}
+
+	public void setShowCommunicationLinks(final boolean show) {
+		pnlArea.setShowCommunicationLinks(show);
 	}
 
 	public void calculateCurrentArea() {
@@ -85,6 +106,8 @@ public class CoverageFrame extends JFrame {
 	public void startOptimization(
 			final ProblemParameters updatedParams,
 			final GAParameters gaParams,
+			final SelectionStrategy selection,
+			final CrossoverOperator crossover,
 			final boolean saveEliteSnapshots) {
 		if (currentProblem == null) {
 			JOptionPane.showMessageDialog(this, "Please load a sensor XML file first.", "No Problem Loaded",
@@ -95,9 +118,23 @@ public class CoverageFrame extends JFrame {
 
 		final NetworkProblem runProblem = currentProblem.withParameters(updatedParams);
 		this.currentProblem = runProblem;
+		pnlConvergence.clear();
 
-		final GeneticAlgorithm ga = new GeneticAlgorithm(runProblem, gaParams);
+		final GeneticAlgorithm ga = new GeneticAlgorithm(
+				runProblem,
+				gaParams,
+				new FitnessEvaluator(new GridCoverageCalculator(false)),
+				selection,
+				crossover,
+				new RandomStepMutation(),
+				true);
+
 		ga.setNotifier(new GANotifier() {
+			@Override
+			public void onGenerationCompleted(final GenerationResult currentBest) {
+				SwingUtilities.invokeLater(() -> pnlConvergence.recordGeneration(currentBest.bestChromosome().fitness()));
+			}
+
 			@Override
 			public void onGenerationImproved(final GenerationResult result) {
 				SwingUtilities.invokeLater(() -> {

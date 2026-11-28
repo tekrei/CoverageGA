@@ -8,4 +8,6 @@ target/
 *.log
 elite_*.jpg
 bas.jpg
+output/
 tests/*/
+RELEASE_NOTES.md

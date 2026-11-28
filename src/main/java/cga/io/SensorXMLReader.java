@@ -20,6 +20,7 @@ import cga.model.Sensor;
 
 /**
  * Secure, stateless XML parser producing immutable {@link NetworkProblem} instances.
+ * Supports optional per-sensor radius attribute for heterogeneous sensor networks.
  */
 public final class SensorXMLReader {
 	public static final String RESOURCES_DIR = "resources";
@@ -80,18 +81,19 @@ public final class SensorXMLReader {
 			final int height = getIntAttr(root, "areaHeight", 400);
 
 			final Element sensorsEl = (Element) doc.getElementsByTagName("Sensors").item(0);
-			final int radius = getIntAttr(sensorsEl, "radius", 50);
+			final int defaultRadius = getIntAttr(sensorsEl, "radius", 50);
 
 			final Element hotspotsEl = (Element) doc.getElementsByTagName("Hotspots").item(0);
 			final int kCovered = hotspotsEl != null ? getIntAttr(hotspotsEl, "kCovered", 1) : 1;
 
-			final ProblemParameters params = new ProblemParameters(width, height, radius, kCovered, 3);
+			final ProblemParameters params = new ProblemParameters(width, height, defaultRadius, kCovered, 3, true);
 
 			final NodeList sensorNodes = doc.getElementsByTagName("Sensor");
 			final List<Sensor> sensors = new ArrayList<>(sensorNodes.getLength());
 			for (int i = 0; i < sensorNodes.getLength(); i++) {
 				final Element el = (Element) sensorNodes.item(i);
-				sensors.add(new Sensor(i, getIntAttr(el, "x", 0), getIntAttr(el, "y", 0)));
+				final int customRadius = getIntAttr(el, "radius", -1);
+				sensors.add(new Sensor(i, getIntAttr(el, "x", 0), getIntAttr(el, "y", 0), customRadius));
 			}
 
 			final List<Hotspot> hotspots = new ArrayList<>();

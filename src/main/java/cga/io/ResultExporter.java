@@ -18,9 +18,9 @@ public final class ResultExporter {
 
 	public static void exportSensorsToCsv(final File file, final GenerationResult result) throws IOException {
 		try (BufferedWriter writer = new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8))) {
-			writer.write("sensor_id,x,y\n");
+			writer.write("sensor_id,x,y,custom_radius\n");
 			for (final Sensor s : result.deployedSensors()) {
-				writer.write(s.id() + "," + s.x() + "," + s.y() + "\n");
+				writer.write(s.id() + "," + s.x() + "," + s.y() + "," + s.radius() + "\n");
 			}
 		}
 	}
@@ -36,7 +36,8 @@ public final class ResultExporter {
 			final List<Sensor> sensors = result.deployedSensors();
 			for (int i = 0; i < sensors.size(); i++) {
 				final Sensor s = sensors.get(i);
-				writer.write("    {\"id\": " + s.id() + ", \"x\": " + s.x() + ", \"y\": " + s.y() + "}");
+				writer.write("    {\"id\": " + s.id() + ", \"x\": " + s.x() + ", \"y\": " + s.y()
+						+ ", \"customRadius\": " + s.radius() + "}");
 				writer.write(i < sensors.size() - 1 ? ",\n" : "\n");
 			}
 			writer.write("  ]\n");

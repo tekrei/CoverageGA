@@ -78,17 +78,16 @@ public class GeneticAlgorithm {
 		GenerationResult bestResult = new GenerationResult(
 				0, globalBest, problem.deploy(globalBest), bestArea, System.currentTimeMillis() - startTime);
 		notifyImprovement(bestResult);
+		notifyGeneration(bestResult);
 
 		for (int gen = 1; gen <= gaParams.generationLimit(); gen++) {
 			final List<Chromosome> nextGen = new ArrayList<>(popSize);
 
-			// Preserve top elites directly
 			final int eliteCount = Math.min(gaParams.elitismCount(), popSize);
 			for (int e = 0; e < eliteCount; e++) {
 				nextGen.add(population[popSize - 1 - e]);
 			}
 
-			// Generate offspring via selection, crossover, and mutation
 			final List<Chromosome> popList = Arrays.asList(population);
 			while (nextGen.size() < popSize) {
 				final Chromosome p1 = selection.select(popList);
@@ -121,6 +120,11 @@ public class GeneticAlgorithm {
 						gen, globalBest, problem.deploy(globalBest), bestArea, System.currentTimeMillis() - startTime);
 				notifyImprovement(bestResult);
 			}
+
+			if (notifier != null) {
+				notifier.onGenerationCompleted(new GenerationResult(
+						gen, globalBest, bestResult.deployedSensors(), bestArea, System.currentTimeMillis() - startTime));
+			}
 		}
 
 		final GenerationResult finalResult = new GenerationResult(
@@ -140,7 +144,6 @@ public class GeneticAlgorithm {
 
 	private Chromosome[] initializePopulation(final int popSize, final int sensorCount, final int moveLimit) {
 		final Chromosome[] pop = new Chromosome[popSize];
-		// Seed index 0 with zero-movement baseline
 		pop[0] = Chromosome.zero(sensorCount);
 		for (int i = 1; i < popSize; i++) {
 			pop[i] = Chromosome.random(sensorCount, moveLimit);
@@ -176,6 +179,12 @@ public class GeneticAlgorithm {
 			notifier.onGenerationImproved(result);
 			notifier.onMessage("G(" + result.generation() + ") " + result.bestChromosome()
 					+ " A:" + result.coveredArea());
+		}
+	}
+
+	private void notifyGeneration(final GenerationResult result) {
+		if (notifier != null) {
+			notifier.onGenerationCompleted(result);
 		}
 	}
 }

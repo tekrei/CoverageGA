@@ -10,6 +10,7 @@ import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -23,9 +24,15 @@ import cga.io.SensorXMLReader;
 import cga.model.GAParameters;
 import cga.model.NetworkProblem;
 import cga.model.ProblemParameters;
+import cga.operator.CrossoverOperator;
+import cga.operator.RouletteWheelSelection;
+import cga.operator.SelectionStrategy;
+import cga.operator.SinglePointCrossover;
+import cga.operator.TournamentSelection;
+import cga.operator.UniformCrossover;
 
 /**
- * Control panel for configuring sensor network and Genetic Algorithm parameters.
+ * Control panel for configuring sensor network, GA operators, and visual overlays.
  */
 public class ParameterPanel extends JPanel {
 	private static final long serialVersionUID = 3L;
@@ -38,13 +45,19 @@ public class ParameterPanel extends JPanel {
 	private JTextField txtAreaWidth;
 	private JTextField txtKCovered;
 	private JTextField txtMovementLimit;
+	private JCheckBox chkClampBounds;
 
 	private JTextField txtGenerationLimit;
 	private JTextField txtPopulationSize;
 	private JTextField txtCrossoverProbability;
 	private JTextField txtMutationProbability;
+	private JComboBox<String> cmbSelection;
+	private JComboBox<String> cmbCrossover;
 
+	private JCheckBox chkShowHeatmap;
+	private JCheckBox chkShowLinks;
 	private JCheckBox chkSaveEliteImage;
+
 	private JButton btnLoadFromFile;
 	private JButton btnCalculateArea;
 	private JButton btnExportResult;
@@ -59,7 +72,7 @@ public class ParameterPanel extends JPanel {
 	private void initialize() {
 		setLayout(new BorderLayout(4, 4));
 		setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
-		setPreferredSize(new Dimension(235, 480));
+		setPreferredSize(new Dimension(255, 600));
 
 		final JPanel formPanel = new JPanel(new GridBagLayout());
 		final GridBagConstraints gbc = new GridBagConstraints();
@@ -83,7 +96,13 @@ public class ParameterPanel extends JPanel {
 		txtMovementLimit = new JTextField("3", 5);
 		addFieldRow(formPanel, gbc, row++, "Movement Limit:", txtMovementLimit);
 
-		addSectionHeader(formPanel, gbc, row++, "GA Parameters");
+		gbc.gridx = 0;
+		gbc.gridy = row++;
+		gbc.gridwidth = 2;
+		chkClampBounds = new JCheckBox("Clamp Sensors to Area Bounds", true);
+		formPanel.add(chkClampBounds, gbc);
+
+		addSectionHeader(formPanel, gbc, row++, "GA Parameters & Operators");
 		txtGenerationLimit = new JTextField("50", 5);
 		addFieldRow(formPanel, gbc, row++, "Generation Limit:", txtGenerationLimit);
 
@@ -96,9 +115,26 @@ public class ParameterPanel extends JPanel {
 		txtMutationProbability = new JTextField("0.2", 5);
 		addFieldRow(formPanel, gbc, row++, "Mutation Prob.:", txtMutationProbability);
 
+		cmbSelection = new JComboBox<>(new String[] { "Tournament (k=3)", "Roulette Wheel" });
+		addComboRow(formPanel, gbc, row++, "Selection:", cmbSelection);
+
+		cmbCrossover = new JComboBox<>(new String[] { "Single-Point", "Uniform" });
+		addComboRow(formPanel, gbc, row++, "Crossover:", cmbCrossover);
+
+		addSectionHeader(formPanel, gbc, row++, "Visualization & Output");
 		gbc.gridx = 0;
 		gbc.gridy = row++;
 		gbc.gridwidth = 2;
+		chkShowHeatmap = new JCheckBox("Show K-Coverage Heatmap", true);
+		chkShowHeatmap.addActionListener(e -> frame.setShowHeatmap(chkShowHeatmap.isSelected()));
+		formPanel.add(chkShowHeatmap, gbc);
+
+		gbc.gridy = row++;
+		chkShowLinks = new JCheckBox("Show Communication Links", true);
+		chkShowLinks.addActionListener(e -> frame.setShowCommunicationLinks(chkShowLinks.isSelected()));
+		formPanel.add(chkShowLinks, gbc);
+
+		gbc.gridy = row++;
 		chkSaveEliteImage = new JCheckBox("Save Elite Snapshots");
 		formPanel.add(chkSaveEliteImage, gbc);
 
@@ -149,12 +185,28 @@ public class ParameterPanel extends JPanel {
 			final JTextField field) {
 		gbc.gridx = 0;
 		gbc.gridy = row;
-		gbc.weightx = 0.6;
+		gbc.weightx = 0.55;
 		panel.add(new JLabel(labelText), gbc);
 
 		gbc.gridx = 1;
-		gbc.weightx = 0.4;
+		gbc.weightx = 0.45;
 		panel.add(field, gbc);
+	}
+
+	private void addComboRow(
+			final JPanel panel,
+			final GridBagConstraints gbc,
+			final int row,
+			final String labelText,
+			final JComboBox<String> combo) {
+		gbc.gridx = 0;
+		gbc.gridy = row;
+		gbc.weightx = 0.45;
+		panel.add(new JLabel(labelText), gbc);
+
+		gbc.gridx = 1;
+		gbc.weightx = 0.55;
+		panel.add(combo, gbc);
 	}
 
 	private File selectXmlFile() {
@@ -180,6 +232,7 @@ public class ParameterPanel extends JPanel {
 			txtSensorRadius.setText(Integer.toString(p.sensorRadius()));
 			txtKCovered.setText(Integer.toString(p.kCovered()));
 			txtMovementLimit.setText(Integer.toString(p.movementLimit()));
+			chkClampBounds.setSelected(p.clampToBounds());
 			frame.setProblem(loaded);
 			appendInfo("Loaded: " + selectedFile.getName() + " (" + loaded.sensorCount() + " sensors)");
 		} catch (final Exception ex) {
@@ -194,7 +247,8 @@ public class ParameterPanel extends JPanel {
 				Integer.parseInt(txtAreaHeight.getText().trim()),
 				Integer.parseInt(txtSensorRadius.getText().trim()),
 				Integer.parseInt(txtKCovered.getText().trim()),
-				Integer.parseInt(txtMovementLimit.getText().trim()));
+				Integer.parseInt(txtMovementLimit.getText().trim()),
+				chkClampBounds.isSelected());
 	}
 
 	public GAParameters readGAParameters() {
@@ -205,13 +259,30 @@ public class ParameterPanel extends JPanel {
 		return new GAParameters(popSize, genLimit, pc, pm, Math.min(2, popSize - 1));
 	}
 
+	public SelectionStrategy selectedSelectionStrategy() {
+		return cmbSelection.getSelectedIndex() == 1
+				? new RouletteWheelSelection()
+				: new TournamentSelection(3);
+	}
+
+	public CrossoverOperator selectedCrossoverOperator() {
+		return cmbCrossover.getSelectedIndex() == 1
+				? new UniformCrossover()
+				: new SinglePointCrossover();
+	}
+
 	private void handleRunGA() {
 		try {
 			final ProblemParameters params = readProblemParameters();
 			final GAParameters gaParams = readGAParameters();
 			btnRunGA.setEnabled(false);
 			btnExportResult.setEnabled(false);
-			frame.startOptimization(params, gaParams, chkSaveEliteImage.isSelected());
+			frame.startOptimization(
+					params,
+					gaParams,
+					selectedSelectionStrategy(),
+					selectedCrossoverOperator(),
+					chkSaveEliteImage.isSelected());
 		} catch (final IllegalArgumentException ex) {
 			JOptionPane.showMessageDialog(this, "Invalid parameter: " + ex.getMessage(), "Input Error",
 					JOptionPane.ERROR_MESSAGE);

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -17,9 +19,13 @@ import cga.model.Chromosome;
 import cga.model.GAParameters;
 import cga.model.GenerationResult;
 import cga.model.Hotspot;
+import cga.model.Movement;
 import cga.model.NetworkProblem;
 import cga.model.ProblemParameters;
 import cga.model.Sensor;
+import cga.operator.RandomStepMutation;
+import cga.operator.RouletteWheelSelection;
+import cga.operator.UniformCrossover;
 
 class GeneticAlgorithmTest {
 
@@ -33,14 +39,44 @@ class GeneticAlgorithmTest {
 	}
 
 	@Test
+	void testHeterogeneousSensorsAndBoundaryClamping() throws Exception {
+		final String xml = """
+				<?xml version="1.0" encoding="UTF-8"?>
+				<SensorProblem areaWidth="200" areaHeight="200">
+					<Sensors radius="40">
+						<Sensor x="195" y="195" radius="70" />
+						<Sensor x="10" y="10" />
+					</Sensors>
+					<Hotspots kCovered="1">
+						<Hotspot x="150" y="150" />
+					</Hotspots>
+				</SensorProblem>
+				""";
+		final NetworkProblem problem = SensorXMLReader.readFromStream(
+				new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+
+		assertEquals(70, problem.initialSensors().get(0).effectiveRadius(40));
+		assertEquals(40, problem.initialSensors().get(1).effectiveRadius(40));
+
+		final Chromosome outOfBoundsMove = new Chromosome(new Movement[] {
+				new Movement(50, 50),
+				new Movement(-50, -50)
+		});
+		final List<Sensor> deployed = problem.deploy(outOfBoundsMove);
+		assertEquals(200f, deployed.get(0).x());
+		assertEquals(200f, deployed.get(0).y());
+		assertEquals(0f, deployed.get(1).x());
+		assertEquals(0f, deployed.get(1).y());
+	}
+
+	@Test
 	void testConnectivityAnalyzer() {
 		final Sensor s1 = new Sensor(0, 0, 0);
 		final Sensor s2 = new Sensor(1, 80, 0);
 		final Sensor s3 = new Sensor(2, 300, 300);
 
-		// Communication range = 2 * radius = 100
-		assertEquals(1, ConnectivityAnalyzer.countConnectedComponents(List.of(s1, s2), 100.0));
-		assertEquals(2, ConnectivityAnalyzer.countConnectedComponents(List.of(s1, s2, s3), 100.0));
+		assertEquals(1, ConnectivityAnalyzer.countConnectedComponents(List.of(s1, s2), 50));
+		assertEquals(2, ConnectivityAnalyzer.countConnectedComponents(List.of(s1, s2, s3), 50));
 	}
 
 	@Test
@@ -60,14 +96,21 @@ class GeneticAlgorithmTest {
 	}
 
 	@Test
-	void testParallelGARunImprovesOrMaintainsFitness() throws Exception {
+	void testParallelGARunWithRouletteAndUniformCrossover() throws Exception {
 		final NetworkProblem problem = SensorXMLReader.readFromResource("sensor.xml");
 		final GAParameters gaParams = new GAParameters(30, 25, 0.8f, 0.2f, 2);
 
 		final FitnessEvaluator evaluator = new FitnessEvaluator(new GridCoverageCalculator(false));
 		final int baselineFitness = evaluator.evaluate(Chromosome.zero(problem.sensorCount()), problem);
 
-		final GeneticAlgorithm ga = new GeneticAlgorithm(problem, gaParams);
+		final GeneticAlgorithm ga = new GeneticAlgorithm(
+				problem,
+				gaParams,
+				evaluator,
+				new RouletteWheelSelection(),
+				new UniformCrossover(),
+				new RandomStepMutation(),
+				true);
 		final GenerationResult result = ga.run();
 
 		assertNotNull(result);

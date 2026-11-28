@@ -8,7 +8,17 @@ public record ProblemParameters(
 		int areaHeight,
 		int sensorRadius,
 		int kCovered,
-		int movementLimit) {
+		int movementLimit,
+		boolean clampToBounds) {
+
+	public ProblemParameters(
+			final int areaWidth,
+			final int areaHeight,
+			final int sensorRadius,
+			final int kCovered,
+			final int movementLimit) {
+		this(areaWidth, areaHeight, sensorRadius, kCovered, movementLimit, true);
+	}
 
 	public ProblemParameters {
 		if (areaWidth <= 0 || areaHeight <= 0) {
@@ -34,17 +44,21 @@ public record ProblemParameters(
 	}
 
 	public ProblemParameters withMovementLimit(final int newMovementLimit) {
-		return new ProblemParameters(areaWidth, areaHeight, sensorRadius, kCovered, newMovementLimit);
+		return new ProblemParameters(areaWidth, areaHeight, sensorRadius, kCovered, newMovementLimit, clampToBounds);
 	}
 
 	public ProblemParameters withKCovered(final int newKCovered) {
-		return new ProblemParameters(areaWidth, areaHeight, sensorRadius, newKCovered, movementLimit);
+		return new ProblemParameters(areaWidth, areaHeight, sensorRadius, newKCovered, movementLimit, clampToBounds);
+	}
+
+	public ProblemParameters withClampToBounds(final boolean clamp) {
+		return new ProblemParameters(areaWidth, areaHeight, sensorRadius, kCovered, movementLimit, clamp);
 	}
 
 	@Override
 	public String toString() {
 		return "A(" + areaWidth + "," + areaHeight + ")=" + totalArea()
 				+ " kCovered:" + kCovered + " Radius:" + sensorRadius
-				+ " movementLimit:" + movementLimit;
+				+ " movementLimit:" + movementLimit + " clamp:" + clampToBounds;
 	}
 }

@@ -6,12 +6,12 @@ on:
   pull_request:
     branches: [ main, master ]
   schedule:
-    - cron: '0 4 * * 1' # Her Pazartesi 04:00 UTC'de otomatik tarama
+    - cron: '0 4 * * 1'
 
 permissions:
   actions: read
   contents: read
-  security-events: write # CodeQL sonuçlarını Security sekmesine yazmak için
+  security-events: write
 
 jobs:
   codeql:

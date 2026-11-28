@@ -9,7 +9,7 @@ import cga.model.Sensor;
 
 /**
  * Evaluates chromosome fitness with short-circuit feasibility checks:
- * 1. K-coverage constraint on all hotspots
+ * 1. K-coverage constraint on all hotspots (supporting per-sensor radii)
  * 2. Network graph connectivity constraint
  * 3. Total covered area maximization
  */
@@ -26,18 +26,15 @@ public class FitnessEvaluator {
 		final List<Sensor> deployed = problem.deploy(chromosome);
 		final ProblemParameters params = problem.parameters();
 
-		// 1. Check K-coverage on all hotspots
 		if (!isKCovered(deployed, problem.hotspots(), params)) {
 			return INVALID_K_COVERAGE_PENALTY;
 		}
 
-		// 2. Check network connectivity
-		final int penalty = ConnectivityAnalyzer.computeConnectivityPenalty(deployed, params.communicationRange());
+		final int penalty = ConnectivityAnalyzer.computeConnectivityPenalty(deployed, params.sensorRadius());
 		if (penalty > 0) {
 			return -penalty;
 		}
 
-		// 3. Compute covered area
 		return coverageCalculator.calculateCoveredArea(deployed, problem.hotspots(), params);
 	}
 
@@ -49,12 +46,13 @@ public class FitnessEvaluator {
 		if (kRequired <= 0 || hotspots.isEmpty()) {
 			return true;
 		}
-		final double radiusSq = (double) params.sensorRadius() * params.sensorRadius();
+		final int defaultRadius = params.sensorRadius();
 
 		for (final Hotspot hotspot : hotspots) {
 			int coveredBy = 0;
 			for (final Sensor sensor : sensors) {
-				if (hotspot.distanceSqTo(sensor) <= radiusSq) {
+				final int r = sensor.effectiveRadius(defaultRadius);
+				if (hotspot.distanceSqTo(sensor) <= (double) r * r) {
 					coveredBy++;
 					if (coveredBy >= kRequired) {
 						break;
