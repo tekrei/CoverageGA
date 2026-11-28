@@ -1,0 +1,43 @@
+name: Release CoverageGA
+
+on:
+  push:
+    tags:
+      - 'v*' # v3.0.0, v3.1.0 gibi tag pushlandığında tetiklenir
+
+permissions:
+  contents: write # GitHub Release oluşturmak ve JAR yüklemek için gerekli
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build and Run Tests with Maven
+        run: mvn -B clean package
+
+      - name: Extract Changelog for Tag
+        id: changelog
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/v}"
+          awk "/^## \[$VERSION\]/{flag=1; next} /^## \[/{flag=0} flag" CHANGELOG.md > RELEASE_NOTES.md
+          if [ ! -s RELEASE_NOTES.md ]; then
+            echo "Release v${VERSION}" > RELEASE_NOTES.md
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE_NOTES.md
+          files: |
+            target/coverage-ga-*.jar
